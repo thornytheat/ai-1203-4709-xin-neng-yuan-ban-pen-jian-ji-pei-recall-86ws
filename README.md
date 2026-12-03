@@ -10,8 +10,9 @@
 - 并行运行原厂件号词法 BM25 召回、车架平台部位适配召回与历史事故共现召回，严格以 `cutoff_utc` 截断历史统计防止未来数据穿越。
 - 强联动区域仓配库存（含停发状态与双向互换件一致性核验）以及厂端缺陷批次召回黑名单，在排序前阻断问题批次并引导可用替代件。
 - 采用尺度不变的 RRF + 分位数校准与 IPS 曝光位置去偏融合三路召回，叠加急配等级与区域仓时效生成审计台账。
+- **M8 钣喷急配多级替代出单**：版本化的厂端替代 + 双向互换规则快照支撑多级路径召回，逐节点核验车辆平台/年款适配（末端有货也不放行不适配路径）与缺陷批次；按"到仓 + 补漆 vs 调拨原漆"真实工序计算可兑现 ETA；两张单同刻提交时按交车时限（EDF）全局裁定路径，唯一补漆工位整批只许诺一张单，回执逐条给出依据。
 
-## 模块划分（7 个独立子包）
+## 模块划分（8 个独立子包）
 
 | 编号 | 子包目录 | 职责 |
 |---|---|---|
@@ -22,6 +23,7 @@
 | M5 | `src/auto_body_part_recall/recall_lot_blocker/` | 缺陷批次召回黑名单强拦截、替代链环检测与配置/版本摘要缓存失效 |
 | M6 | `src/auto_body_part_recall/urgency_rank_merger/` | 三路异构分数分位数/RRF 校准、IPS 曝光去偏与急配时效排序 |
 | M7 | `src/auto_body_part_recall/claim_fulfill_audit/` | 绑定仓配版本与缺陷拦截快照的急配审计台账持久化与原子 JSON 导出 |
+| M8 | `src/auto_body_part_recall/paint_urgent_dispatch/` | 断供件多级替代路径召回、规则版本快照不混用、逐节点平台/年款闸门、底漆补漆 vs 原漆调拨时效测算、双单交车时限 EDF 裁定与唯一补漆工位独占承诺及依据回执 |
 
 ## 快速运行
 
@@ -44,12 +46,27 @@ PYTHONPATH=src python3 -m auto_body_part_recall.main_cli \
   --runtime-dir /tmp/abpr_demo \
   audit-trail --export-archive
 
-# 5. 启动 HTTP 服务（容器默认映射 18328 -> 8000）
+# 5. M8 钣喷急配：双单时限/工位裁定 + 规则并发 + 适配陷阱 + 时效反转四幕演练
+PYTHONPATH=src python3 -m auto_body_part_recall.main_cli \
+  --runtime-dir /tmp/abpr_demo \
+  paint-drill
+
+# 6. M8 对场景文档直接出单（回执含可兑现路线、工位承诺与逐条依据）
+PYTHONPATH=src python3 -m auto_body_part_recall.main_cli \
+  --runtime-dir /tmp/abpr_demo \
+  paint-issue --input-file sample_data/paint_urgent_scenario.json --export
+
+# 7. 启动 HTTP 服务（容器默认映射 18328 -> 8000）
 PYTHONPATH=src python3 -m auto_body_part_recall.main_cli serve --host 0.0.0.0 --port 8000
 ```
+
+M8 新增 HTTP 端点：`POST /api/v1/paint/urgent-orders/issue`、`POST /api/v1/paint/drill`、
+`POST /api/v1/substitution-rules/publish`、`GET /api/v1/substitution-rules/active`。
+详见 [M8 专项设计](docs/PAINT_URGENT_DISPATCH.md) 与 [HTTP 与 CLI 接口手册](docs/API_GUIDE.md)。
 
 ## 文档导航
 
 - 技术规格与陷阱矩阵：`docs/SPEC.md`
 - 深度登记与模块不变量：`docs/DEPTH.md`
 - HTTP 与 CLI 接口手册：`docs/API_GUIDE.md`
+- M8 钣喷急配多级替代出单专项：`docs/PAINT_URGENT_DISPATCH.md`

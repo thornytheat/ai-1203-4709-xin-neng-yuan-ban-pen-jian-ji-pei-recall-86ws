@@ -59,6 +59,25 @@ def _build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("drill-dirty", help="Run dirty-data, conflict, cycle, link, and stale-lock drill")
 
+    paint_issue_cmd = subparsers.add_parser(
+        "paint-issue",
+        help="M8: issue paint-shop urgent orders from a scenario/request JSON document",
+    )
+    paint_issue_cmd.add_argument("--input-file", required=True, help="JSON document with orders/parts/stock/rules/workstations")
+    paint_issue_cmd.add_argument("--export", action="store_true", help="Atomically archive the receipt to runtime/exports")
+
+    subparsers.add_parser(
+        "paint-drill",
+        help="M8: run the two-order deadline/workstation, rule concurrency, fitment-gate, and timing-inversion drill",
+    )
+
+    paint_rules_cmd = subparsers.add_parser(
+        "paint-publish-rules",
+        help="M8: publish a versioned factory-substitution / bidirectional-swap rule table",
+    )
+    paint_rules_cmd.add_argument("--rules-file", required=True, help="JSON file with a rules array or {rules: [...]}")
+    paint_rules_cmd.add_argument("--expected-version", type=int, default=None, help="Optional CAS expected active version")
+
     audit_cmd = subparsers.add_parser("audit-trail", help="Inspect diagnostics, recent receipts, or export archive")
     audit_cmd.add_argument("--limit", type=int, default=20, help="Maximum receipt summaries to list")
     audit_cmd.add_argument("--claim-id", default="", help="Optional claim ID filter")
@@ -145,6 +164,29 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "drill-dirty":
         _emit_json(engine.run_dirty_drill())
+        return 0
+
+    if args.command == "paint-issue":
+        document = json.loads(Path(args.input_file).read_text(encoding="utf-8"))
+        payload = engine.issue_paint_urgent_orders(document)
+        if args.export:
+            from .storage_repo import write_atomic_json
+
+            export_path = engine.options.runtime_dir / "exports" / "paint_urgent_issue_receipt.json"
+            write_atomic_json(export_path, payload)
+            payload["_export_path"] = str(export_path)
+        _emit_json(payload)
+        return 0
+
+    if args.command == "paint-drill":
+        _emit_json(engine.run_paint_urgent_drill())
+        return 0
+
+    if args.command == "paint-publish-rules":
+        raw_doc = json.loads(Path(args.rules_file).read_text(encoding="utf-8"))
+        rules = raw_doc.get("rules", raw_doc) if isinstance(raw_doc, dict) else raw_doc
+        result = engine.publish_paint_rules(rules, expected_version=args.expected_version)
+        _emit_json(result)
         return 0
 
     if args.command == "audit-trail":

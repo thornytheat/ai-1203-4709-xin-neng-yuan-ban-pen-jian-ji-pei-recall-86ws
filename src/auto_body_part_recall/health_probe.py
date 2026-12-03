@@ -30,6 +30,7 @@ def build_diagnostics_payload(engine: AutoBodyPartRecallEngine) -> dict[str, Any
     link_audit = engine.stock_service.audit_bidirectional_links()
     cache_stats = engine.blocker_service.cache_stats()
     cooccur_snap = engine.cooccur_engine.fit_historical_snapshot(engine.options.default_cutoff_utc())
+    paint_rules = engine.paint_dispatch_service.registry.stats()
     return {
         "liveness": liveness,
         "catalog_parts": engine.lexical_engine.catalog_size(),
@@ -37,6 +38,17 @@ def build_diagnostics_payload(engine: AutoBodyPartRecallEngine) -> dict[str, Any
         "interchange_link_audit": link_audit.to_dict(),
         "blocker_cache_stats": cache_stats.to_dict(),
         "cooccur_snapshot": cooccur_snap.summary_dict(),
+        "paint_urgent_dispatch": {
+            "enabled": True,
+            "scenario_loaded": engine.paint_scenario_doc is not None,
+            "rule_registry": paint_rules,
+            "config": {
+                "max_replacement_hops": engine.paint_dispatch_service.max_hops,
+                "strict_fitment": engine.paint_dispatch_service.strict_fitment,
+                "default_paint_hours": engine.paint_dispatch_service.default_paint_hours,
+                "workstation_exclusive_promise": engine.paint_dispatch_service.exclusive_workstation_promise,
+            },
+        },
     }
 
 

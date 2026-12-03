@@ -1,0 +1,348 @@
+{
+  "scenario_id": "PAINT-URGENT-SH-20261203",
+  "title": "钣喷急配出单：断供件多级替代召回 · 交车时限裁定 · 唯一补漆工位独占",
+  "description": "两张同刻提交的 P1 平台事故车订单；本仓珍珠白原漆前杠断供（零库存+召回批次），底漆件 1h 可到仓但补漆需 4h，调拨南京原漆件需 8h；规则图含厂端替代、双向互换二级链与平台/年款不适配陷阱路径。另含规则并发更新、逐节点适配闸门、底漆/调拨时效反转三个演练幕。",
+  "now_utc": "2026-12-03T08:00:00Z",
+  "rules_published_utc": "2026-12-03T07:55:00Z",
+  "options": {
+    "max_hops": 4,
+    "strict_fitment": true,
+    "default_paint_hours": 4.0,
+    "workstation_exclusive_promise": true
+  },
+  "parts": [
+    {
+      "oem_part_no": "PS-FB-WHITE-01",
+      "part_name": "珍珠白原漆前保险杠蒙皮总成（本仓需求件）",
+      "aliases": ["原漆前杠", "珍珠白前杠"],
+      "platform_code": "EV-P1-SEDAN",
+      "fitment_years": [2024, 2025, 2026],
+      "paint_group": "PEARL_WHITE",
+      "unit_price_cny": 1880.0
+    },
+    {
+      "oem_part_no": "PS-FB-PRIMER-01",
+      "part_name": "同平台前保险杠底漆件（到仓后需补珍珠白漆）",
+      "aliases": ["底漆前杠", "电泳底漆杠"],
+      "platform_code": "EV-P1-SEDAN",
+      "fitment_years": [2024, 2025, 2026],
+      "paint_group": "PRIMER_E_COAT",
+      "unit_price_cny": 980.0
+    },
+    {
+      "oem_part_no": "PS-FB-WHITE-R1",
+      "part_name": "厂端改良加强型珍珠白原漆前杠（一级厂替）",
+      "aliases": ["改良原漆杠", "厂替前杠R1"],
+      "platform_code": "EV-P1-SEDAN",
+      "fitment_years": [2024, 2025, 2026],
+      "paint_group": "PEARL_WHITE",
+      "unit_price_cny": 1960.0
+    },
+    {
+      "oem_part_no": "PS-FB-WHITE-R1C",
+      "part_name": "改良前杠双向互换版（二级替代末端）",
+      "aliases": ["互换版前杠R1C"],
+      "platform_code": "EV-P1-SEDAN",
+      "fitment_years": [2024, 2025, 2026],
+      "paint_group": "PEARL_WHITE",
+      "unit_price_cny": 1990.0
+    },
+    {
+      "oem_part_no": "PS-FB-P2-SUV",
+      "part_name": "EV-P2-SUV 平台前保险杠（跨平台不适配陷阱）",
+      "aliases": ["SUV前杠"],
+      "platform_code": "EV-P2-SUV",
+      "fitment_years": [2025, 2026],
+      "paint_group": "PRIMER_E_COAT",
+      "unit_price_cny": 1120.0
+    },
+    {
+      "oem_part_no": "PS-FB-Y2026",
+      "part_name": "仅适配 2026 年款的前保险杠（年款不适配陷阱）",
+      "aliases": ["2026款前杠"],
+      "platform_code": "EV-P1-SEDAN",
+      "fitment_years": [2026],
+      "paint_group": "PEARL_WHITE",
+      "unit_price_cny": 1850.0
+    }
+  ],
+  "stock": [
+    {
+      "warehouse_id": "WH-SH-01",
+      "region_code": "EAST_CN",
+      "oem_part_no": "PS-FB-WHITE-01",
+      "lot_code": "LOT-PS-LOCAL-OUT",
+      "available_qty": 0,
+      "stock_status": "DEPLETED",
+      "lead_time_hours": 2
+    },
+    {
+      "warehouse_id": "WH-SH-01",
+      "region_code": "EAST_CN",
+      "oem_part_no": "PS-FB-WHITE-01",
+      "lot_code": "LOT-PS-LOCAL-RC",
+      "available_qty": 6,
+      "stock_status": "ACTIVE",
+      "lead_time_hours": 2
+    },
+    {
+      "warehouse_id": "WH-NJ-03",
+      "region_code": "EAST_CN",
+      "oem_part_no": "PS-FB-WHITE-01",
+      "lot_code": "LOT-PS-ORIG-NJ",
+      "available_qty": 1,
+      "stock_status": "ACTIVE",
+      "lead_time_hours": 8
+    },
+    {
+      "warehouse_id": "WH-HZ-02",
+      "region_code": "EAST_CN",
+      "oem_part_no": "PS-FB-PRIMER-01",
+      "lot_code": "LOT-PS-PRIMER-HZ",
+      "available_qty": 4,
+      "stock_status": "ACTIVE",
+      "lead_time_hours": 1
+    },
+    {
+      "warehouse_id": "WH-SH-01",
+      "region_code": "EAST_CN",
+      "oem_part_no": "PS-FB-WHITE-R1",
+      "lot_code": "LOT-PS-R1-SH",
+      "available_qty": 3,
+      "stock_status": "ACTIVE",
+      "lead_time_hours": 10
+    },
+    {
+      "warehouse_id": "WH-WX-04",
+      "region_code": "EAST_CN",
+      "oem_part_no": "PS-FB-WHITE-R1C",
+      "lot_code": "LOT-PS-R1C-WX",
+      "available_qty": 5,
+      "stock_status": "ACTIVE",
+      "lead_time_hours": 12
+    },
+    {
+      "warehouse_id": "WH-GZ-01",
+      "region_code": "SOUTH_CN",
+      "oem_part_no": "PS-FB-P2-SUV",
+      "lot_code": "LOT-PS-P2-GZ",
+      "available_qty": 10,
+      "stock_status": "ACTIVE",
+      "lead_time_hours": 8
+    },
+    {
+      "warehouse_id": "WH-SH-01",
+      "region_code": "EAST_CN",
+      "oem_part_no": "PS-FB-Y2026",
+      "lot_code": "LOT-PS-Y26-SH",
+      "available_qty": 2,
+      "stock_status": "ACTIVE",
+      "lead_time_hours": 2
+    }
+  ],
+  "blocked_lots": [
+    {
+      "bulletin_id": "BUL-PS-0901",
+      "oem_part_no": "PS-FB-WHITE-01",
+      "lot_code": "LOT-PS-LOCAL-RC",
+      "defect_reason": "珍珠白原漆前杠批次清漆层附着力不足，交付后存在橘皮剥落风险，厂端召回禁售",
+      "severity": "MANDATORY_STOP_SHIP"
+    }
+  ],
+  "workstations": [
+    {
+      "workstation_id": "PT-BOOTH-01",
+      "name": "上海钣喷一厂·唯一补漆烤漆工位",
+      "warehouse_id": "WH-SH-01",
+      "capacity": 1,
+      "default_paint_hours": 4.0,
+      "available_at_utc": "2026-12-03T08:00:00Z",
+      "exclusive_promise": true
+    }
+  ],
+  "rules": [
+    {
+      "rule_id": "FR-HEAD-01",
+      "rule_type": "FACTORY_SUBSTITUTION",
+      "source_part": "PS-FB-WHITE-01",
+      "target_part": "PS-FB-WHITE-R1",
+      "note": "厂端改良替代（有向）"
+    },
+    {
+      "rule_id": "IR-HEAD-01",
+      "rule_type": "INTERCHANGE",
+      "source_part": "PS-FB-WHITE-R1",
+      "target_part": "PS-FB-WHITE-R1C",
+      "note": "改良件与互换版双向互换，构成二级替代链"
+    },
+    {
+      "rule_id": "IR-HEAD-02",
+      "rule_type": "INTERCHANGE",
+      "source_part": "PS-FB-WHITE-01",
+      "target_part": "PS-FB-PRIMER-01",
+      "note": "原漆杠与底漆杠同平台互换，底漆到位后需补漆"
+    },
+    {
+      "rule_id": "IR-HEAD-03",
+      "rule_type": "INTERCHANGE",
+      "source_part": "PS-FB-WHITE-01",
+      "target_part": "PS-FB-P2-SUV",
+      "note": "跨平台互换关系（对 P1 车辆为不适配陷阱）"
+    },
+    {
+      "rule_id": "FR-HEAD-02",
+      "rule_type": "FACTORY_SUBSTITUTION",
+      "source_part": "PS-FB-WHITE-01",
+      "target_part": "PS-FB-Y2026",
+      "note": "厂端年款收窄替代（对 2025 款车辆为年款陷阱）"
+    }
+  ],
+  "orders": [
+    {
+      "order_id": "CLM-PS-A-001",
+      "claim_id": "CLM-PS-A-001",
+      "vin": "LNBSCU3H9ST104822",
+      "platform_code": "EV-P1-SEDAN",
+      "model_year": 2025,
+      "region_code": "EAST_CN",
+      "serving_warehouse_id": "WH-SH-01",
+      "demand_part_no": "PS-FB-WHITE-01",
+      "paint_code": "PEARL_WHITE",
+      "submitted_utc": "2026-12-03T08:00:00Z",
+      "delivery_deadline_utc": "2026-12-03T15:00:00Z",
+      "urgency_tier": "CRITICAL_IMMOBILIZED",
+      "qty": 1,
+      "dispatcher_id": "DSP-SH-104"
+    },
+    {
+      "order_id": "CLM-PS-B-002",
+      "claim_id": "CLM-PS-B-002",
+      "vin": "LNBSCU3H9ST104823",
+      "platform_code": "EV-P1-SEDAN",
+      "model_year": 2025,
+      "region_code": "EAST_CN",
+      "serving_warehouse_id": "WH-SH-01",
+      "demand_part_no": "PS-FB-WHITE-01",
+      "paint_code": "PEARL_WHITE",
+      "submitted_utc": "2026-12-03T08:00:00Z",
+      "delivery_deadline_utc": "2026-12-03T20:00:00Z",
+      "urgency_tier": "EXPRESS_48H",
+      "qty": 1,
+      "dispatcher_id": "DSP-SH-105"
+    }
+  ],
+  "rule_concurrency_drill": {
+    "now_utc": "2026-12-03T08:00:00Z",
+    "v1_published_utc": "2026-12-03T07:30:00Z",
+    "v2_published_utc": "2026-12-03T08:05:00Z",
+    "old_relation_target": "PC-CONC-OLD",
+    "options": {"max_hops": 4, "strict_fitment": true, "default_paint_hours": 4.0},
+    "parts": [
+      {"oem_part_no": "PC-CONC-FB", "part_name": "并发演练需求原漆杠", "platform_code": "EV-P1-SEDAN", "fitment_years": [2024, 2025, 2026], "paint_group": "PEARL_WHITE"},
+      {"oem_part_no": "PC-CONC-OLD", "part_name": "旧厂端替代老件（v1 关系）", "platform_code": "EV-P1-SEDAN", "fitment_years": [2024, 2025, 2026], "paint_group": "PEARL_WHITE"},
+      {"oem_part_no": "PC-CONC-R1", "part_name": "新厂端替代改良件（v2 关系）", "platform_code": "EV-P1-SEDAN", "fitment_years": [2024, 2025, 2026], "paint_group": "PEARL_WHITE"},
+      {"oem_part_no": "PC-CONC-PRIMER", "part_name": "并发演练底漆互换件", "platform_code": "EV-P1-SEDAN", "fitment_years": [2024, 2025, 2026], "paint_group": "PRIMER_E_COAT"}
+    ],
+    "stock": [
+      {"warehouse_id": "WH-SH-01", "oem_part_no": "PC-CONC-FB", "lot_code": "LOT-CONC-LOCAL", "available_qty": 0, "stock_status": "DEPLETED", "lead_time_hours": 2},
+      {"warehouse_id": "WH-NJ-03", "oem_part_no": "PC-CONC-FB", "lot_code": "LOT-CONC-NJ", "available_qty": 2, "stock_status": "ACTIVE", "lead_time_hours": 8},
+      {"warehouse_id": "WH-SH-01", "oem_part_no": "PC-CONC-OLD", "lot_code": "LOT-CONC-OLD", "available_qty": 5, "stock_status": "ACTIVE", "lead_time_hours": 3},
+      {"warehouse_id": "WH-SH-01", "oem_part_no": "PC-CONC-R1", "lot_code": "LOT-CONC-R1", "available_qty": 4, "stock_status": "ACTIVE", "lead_time_hours": 3},
+      {"warehouse_id": "WH-HZ-02", "oem_part_no": "PC-CONC-PRIMER", "lot_code": "LOT-CONC-PRIMER", "available_qty": 3, "stock_status": "ACTIVE", "lead_time_hours": 1}
+    ],
+    "workstations": [
+      {"workstation_id": "PT-CONC-BOOTH", "name": "并发演练补漆工位", "warehouse_id": "WH-SH-01", "capacity": 1, "default_paint_hours": 4.0, "available_at_utc": "2026-12-03T08:00:00Z"}
+    ],
+    "initial_rules": [
+      {"rule_id": "CONC-OLD-01", "rule_type": "FACTORY_SUBSTITUTION", "source_part": "PC-CONC-FB", "target_part": "PC-CONC-OLD", "note": "旧厂端替代关系"}
+    ],
+    "update_rules": [
+      {"rule_id": "CONC-NEW-01", "rule_type": "FACTORY_SUBSTITUTION", "source_part": "PC-CONC-FB", "target_part": "PC-CONC-R1", "note": "并发更新后的新厂端替代"},
+      {"rule_id": "CONC-SWAP-01", "rule_type": "INTERCHANGE", "source_part": "PC-CONC-R1", "target_part": "PC-CONC-PRIMER", "note": "并发更新后的双向互换"}
+    ],
+    "probe_order": {
+      "order_id": "CLM-CONC-PROBE",
+      "claim_id": "CLM-CONC-PROBE",
+      "vin": "LNBSCU3H9ST104831",
+      "platform_code": "EV-P1-SEDAN",
+      "model_year": 2025,
+      "serving_warehouse_id": "WH-SH-01",
+      "demand_part_no": "PC-CONC-FB",
+      "paint_code": "PEARL_WHITE",
+      "submitted_utc": "2026-12-03T08:00:00Z",
+      "delivery_deadline_utc": "2026-12-03T12:00:00Z",
+      "urgency_tier": "EXPRESS_48H",
+      "qty": 1
+    }
+  },
+  "fitment_trap_drill": {
+    "now_utc": "2026-12-03T08:00:00Z",
+    "options": {"max_hops": 4, "strict_fitment": true, "default_paint_hours": 4.0},
+    "parts": [
+      {"oem_part_no": "FT-FB-01", "part_name": "适配演练需求前杠", "platform_code": "EV-P1-SEDAN", "fitment_years": [2024, 2025, 2026], "paint_group": "PEARL_WHITE"},
+      {"oem_part_no": "FT-P2-SUV", "part_name": "跨平台SUV前杠", "platform_code": "EV-P2-SUV", "fitment_years": [2025, 2026], "paint_group": "PRIMER_E_COAT"},
+      {"oem_part_no": "FT-Y2026", "part_name": "仅2026款前杠", "platform_code": "EV-P1-SEDAN", "fitment_years": [2026], "paint_group": "PEARL_WHITE"}
+    ],
+    "stock": [
+      {"warehouse_id": "WH-GZ-01", "oem_part_no": "FT-P2-SUV", "lot_code": "LOT-FT-P2-GZ", "available_qty": 10, "stock_status": "ACTIVE", "lead_time_hours": 8},
+      {"warehouse_id": "WH-SH-01", "oem_part_no": "FT-Y2026", "lot_code": "LOT-FT-Y26-SH", "available_qty": 2, "stock_status": "ACTIVE", "lead_time_hours": 2}
+    ],
+    "workstations": [
+      {"workstation_id": "PT-FT-BOOTH", "name": "适配演练工位", "warehouse_id": "WH-SH-01", "capacity": 1, "default_paint_hours": 4.0, "available_at_utc": "2026-12-03T08:00:00Z"}
+    ],
+    "rules": [
+      {"rule_id": "FT-IR-01", "rule_type": "INTERCHANGE", "source_part": "FT-FB-01", "target_part": "FT-P2-SUV"},
+      {"rule_id": "FT-FR-01", "rule_type": "FACTORY_SUBSTITUTION", "source_part": "FT-FB-01", "target_part": "FT-Y2026"}
+    ],
+    "orders": [
+      {
+        "order_id": "CLM-FIT-TRAP",
+        "claim_id": "CLM-FIT-TRAP",
+        "vin": "LNBSCU3H9ST104841",
+        "platform_code": "EV-P1-SEDAN",
+        "model_year": 2025,
+        "serving_warehouse_id": "WH-SH-01",
+        "demand_part_no": "FT-FB-01",
+        "paint_code": "PEARL_WHITE",
+        "submitted_utc": "2026-12-03T08:00:00Z",
+        "delivery_deadline_utc": "2026-12-04T08:00:00Z",
+        "urgency_tier": "STANDARD_72H",
+        "qty": 1
+      }
+    ]
+  },
+  "timing_inversion_drill": {
+    "now_utc": "2026-12-03T08:00:00Z",
+    "options": {"max_hops": 4, "strict_fitment": true, "default_paint_hours": 10.0},
+    "parts": [
+      {"oem_part_no": "INV-FB-W", "part_name": "时效演练珍珠白原漆杠", "platform_code": "EV-P1-SEDAN", "fitment_years": [2024, 2025, 2026], "paint_group": "PEARL_WHITE"},
+      {"oem_part_no": "INV-FB-P", "part_name": "时效演练底漆杠（补漆10h）", "platform_code": "EV-P1-SEDAN", "fitment_years": [2024, 2025, 2026], "paint_group": "PRIMER_E_COAT"}
+    ],
+    "stock": [
+      {"warehouse_id": "WH-NJ-03", "oem_part_no": "INV-FB-W", "lot_code": "LOT-INV-ORIG-NJ", "available_qty": 2, "stock_status": "ACTIVE", "lead_time_hours": 6},
+      {"warehouse_id": "WH-HZ-02", "oem_part_no": "INV-FB-P", "lot_code": "LOT-INV-PRIMER-HZ", "available_qty": 3, "stock_status": "ACTIVE", "lead_time_hours": 1}
+    ],
+    "workstations": [
+      {"workstation_id": "PT-INV-BOOTH", "name": "长工艺补漆工位", "warehouse_id": "WH-SH-01", "capacity": 1, "default_paint_hours": 10.0, "available_at_utc": "2026-12-03T08:00:00Z"}
+    ],
+    "rules": [
+      {"rule_id": "INV-IR-01", "rule_type": "INTERCHANGE", "source_part": "INV-FB-W", "target_part": "INV-FB-P"}
+    ],
+    "orders": [
+      {
+        "order_id": "CLM-TIME-INV",
+        "claim_id": "CLM-TIME-INV",
+        "vin": "LNBSCU3H9ST104851",
+        "platform_code": "EV-P1-SEDAN",
+        "model_year": 2025,
+        "serving_warehouse_id": "WH-SH-01",
+        "demand_part_no": "INV-FB-W",
+        "paint_code": "PEARL_WHITE",
+        "submitted_utc": "2026-12-03T08:00:00Z",
+        "delivery_deadline_utc": "2026-12-03T20:00:00Z",
+        "urgency_tier": "EXPRESS_48H",
+        "qty": 1
+      }
+    ]
+  }
+}

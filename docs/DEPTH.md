@@ -16,6 +16,7 @@
 | M5 缺陷批次召回强拦截 | 发布并检索缺陷批次禁售表，拦截循环替代链并在上游版本或配置变动时失效缓存 | `POST /api/v1/recall-lots/publish` | `src/auto_body_part_recall/recall_lot_blocker/models.py` `src/auto_body_part_recall/recall_lot_blocker/facade.py` | `tests/test_recall_lot_blocker.py` |
 | M6 三路融合与急配时效排序 | 对词法/适配/共现三路异构分数做 RRF 分位数校准、IPS 曝光去偏与急配时效排序 | `POST /api/v1/dispatch` | `src/auto_body_part_recall/urgency_rank_merger/models.py` `src/auto_body_part_recall/urgency_rank_merger/facade.py` | `tests/test_urgency_rank_merger.py` |
 | M7 急配审计台账与原子导出 | 持久化仓配版本、黑名单摘要、阻断明细与冲突记录并支持原子 JSON 归档导出 | `POST /api/v1/audit/export` | `src/auto_body_part_recall/claim_fulfill_audit/models.py` `src/auto_body_part_recall/claim_fulfill_audit/facade.py` | `tests/test_claim_fulfill_audit.py` |
+| M8 钣喷急配多级替代出单 | 断供件多级替代路径召回、规则版本快照不混用、逐节点平台/年款闸门、底漆补漆 vs 原漆调拨 ETA、双单交车时限 EDF 裁定与唯一补漆工位独占承诺及依据回执 | `POST /api/v1/paint/urgent-orders/issue` `POST /api/v1/paint/drill` | `src/auto_body_part_recall/paint_urgent_dispatch/{rules,resolver,allocator,facade,drill}.py` | `tests/test_paint_urgent_dispatch.py` |
 
 ## 陷阱登记
 
@@ -29,6 +30,11 @@
 | TRAP-26 | 多个区域仓同步终端并发上报库存，陈旧版本请求后到 | 无条件覆盖最新库存或解除已下发的停发状态 | 事务内强校验快照级与行级 `expected_version`，旧版本抛出 `StaleStockRevisionError`（HTTP `409`）回滚拒绝 | `src/auto_body_part_recall/warehouse_stock_sync/facade.py:98` | `tests/test_warehouse_stock_sync.py::TestWarehouseStockSync::test_trap26_optimistic_lock_advances_version_and_rejects_stale_commit` |
 | TRAP-54 | 发布循环替代链或更新缺陷批次/配置/库存版本后仍复用旧拦截缓存 | 替代解析陷入死循环或线上继续放行已宣布召回的缺陷件批次 | `verify_replacement_dag` 拦截循环替代（HTTP `422`）；缓存键绑定代码、配置哈希、黑名单摘要与库存版本，变动即自动失效重建 | `src/auto_body_part_recall/recall_lot_blocker/facade.py:27` | `tests/test_recall_lot_blocker.py::TestRecallLotBlocker::test_trap54_publishing_new_recall_lot_immediately_invalidates_stale_cache` |
 | TRAP-50 | BM25、车架适配与历史共现原始量纲直接相加且忽略头部曝光位置偏置 | 数值范围大的通道垄断排序，历史靠后槽位的改良替代件长期被压制 | 采用尺度不变的 RRF + 分位数校准融合并叠加 IPS 逆倾向加权纠偏，单路放大 500 倍排序不变且尾部优质件排序提升 | `src/auto_body_part_recall/urgency_rank_merger/facade.py:24` | `tests/test_urgency_rank_merger.py::TestUrgencyRankMerger::test_trap50_positive_scale_multiplication_on_one_channel_preserves_exact_ranking_and_scores` |
+| TRAP-61 | 厂端替代与双向互换规则并发更新后旧关系未失效，同一张单混用新旧边 | 旧规则边仍被遍历，或一次解析中部分边来自 v1、部分来自 v2，回执不可追溯 | 规则整表发布为不可变 `RuleSnapshot`（版本+SHA-256+邻接表）并在锁内原子替换 active；批次绑定唯一快照，边携带 `rule_version`，回执写 `rule_pin`；`expected_version` CAS 冲突 409；持旧快照的在途解析在发布后结果逐边不变 | `src/auto_body_part_recall/paint_urgent_dispatch/rules.py` `facade.py` | `tests/test_paint_urgent_dispatch.py::TestRuleVersionConcurrency::test_publish_swaps_active_graph_and_pinned_snapshot_never_mixes` |
+| TRAP-62 | 多级替代路上某节点不适配车辆平台或年款，仅校验末端库存即放行 | 跨平台/跨年款件即使末端有货也被推荐，造成装不上或适配事故 | 路径枚举后对每个节点执行平台包含与年款集合/区间闸门，严格模式缺适配数据失败关闭；首个失败节点记 `blocking_node`，整条路径入 `rejected_paths` 并附末端批次库存证据 | `src/auto_body_part_recall/paint_urgent_dispatch/resolver.py:evaluate_order` | `tests/test_paint_urgent_dispatch.py::TestFitmentGates::test_platform_and_year_mismatch_paths_blocked_despite_stock` |
+| TRAP-63 | 用"底漆件先到仓"代替"补漆后能交车"判断，忽略补漆工时可能反超调拨原漆 | 把到仓最早的底漆路线当最快，回执承诺晚于交车时限 | 统一工序时间轴计算 `ready_utc=max(到仓,工位可用)+补漆工时(+安装)`，原漆路线免补漆；按 `ready_utc` 与 deadline 余量裁决；反转场景（底漆 1h 到+10h 补漆 19:00 完工 vs 原漆 6h 调拨 14:00）正确改选调拨 | `src/auto_body_part_recall/paint_urgent_dispatch/resolver.py:_build_timeline` | `tests/test_paint_urgent_dispatch.py::TestTimingTradeoff::test_primer_arrives_first_but_long_paint_makes_transfer_faster` |
+| TRAP-64 | 两张单同时提交争抢唯一补漆工位与同一有限批次，朴素实现各自选最优导致重复承诺/超卖 | 工位被许诺给两张单、qty=1 批次被分配两次，回执无法兑现 | 候选声明 WORKSTATION（整批独占）与 STOCK_LOT（qty 容量）资源；穷举满足资源约束的分配并按 EDF 字典序目标（出单数→最早时限单完工→跳数/ID）选优；生成工位承诺与库存分配台账及落选归因 | `src/auto_body_part_recall/paint_urgent_dispatch/allocator.py:adjudicate_batch` | `tests/test_paint_urgent_dispatch.py::TestWorkstationAndStockAdjudication::test_edf_awards_exclusive_booth_to_earlier_deadline_order` `test_single_lot_qty_one_is_allocated_to_earlier_deadline_order` |
+| TRAP-65 | 回执推荐超时、命中召回或资源无承诺的路线 | 调度员据回执出单后无法兑现，急配承诺失效 | 仅过全部硬闸门且进入全局最优分配的候选才成为 `selected_route`；否则单状态 `UNFULFILLABLE`、批次 `PARTIAL/NO_FULFILLABLE`，回执保留全部拒绝码与中文依据 | `src/auto_body_part_recall/paint_urgent_dispatch/facade.py:_build_basis` | `tests/test_paint_urgent_dispatch.py::TestLotGatesAndUnfulfillableReceipt::test_recalled_and_halted_terminal_lots_are_never_selected` |
 
 ## 对账与不变量规则
 
@@ -36,6 +42,8 @@
 - 时间窗单调防穿越不变量：在固定 `cutoff_utc` 下，增删任意 `settled_utc >= cutoff_utc` 的记录，历史共现 IDF 与单条召回得分保持逐位一致。
 - 尺度与批大小不变性：单路召回分乘以任意正倍数融合排名与校准分不变；`batch=1` 与 `batch=8` 混长拼批得分误差 `<1e-6`。
 - 原子导出与 WAL 持久化不变量：所有库存变更与审计回执写入 SQLite WAL，重启实例可完整重载；JSON 归档与冲突表经临时文件 `fsync` + `os.replace` 原子落盘并校验 SHA-256。
+- M8 规则快照一致性不变量：任意一张单/一个批次的全部路径边必须且只能来自同一个 `RuleSnapshot` 版本；规则发布后 active 立即切换为新版本，旧快照仍可按版本复算，但新解析不再出现已删除的旧关系；并发发布的 CAS 旧版本被拒绝且不改 active。
+- M8 兑现性不变量：进入回执 `selected_route` 的路线必须同时满足规则快照一致、路径每个节点平台/年款适配、末端批次数量>0 且非召回/停发、`ready_utc <= delivery_deadline_utc`，并且其工位独占与批次容量声明在本批分配台账中无冲突；任一不满足则该单为 `UNFULFILLABLE`，回执不得给出推荐路线。同一工位在一个批次的 `workstation_promises` 中至多出现一次。
 
 ## 已知不覆盖
 

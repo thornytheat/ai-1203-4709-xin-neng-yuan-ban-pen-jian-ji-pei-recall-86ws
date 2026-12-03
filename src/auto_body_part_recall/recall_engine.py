@@ -10,8 +10,10 @@ from .claim_fulfill_audit import ClaimFulfillAuditService
 from .defect_cooccur_recall import CooccurQuerySpec, DefectCooccurRecallEngine
 from .env_options import EngineRuntimeOptions, load_runtime_options
 from .oem_lexical_recall import OemLexicalRecallEngine, RecallStatus
+from .paint_urgent_dispatch import PaintUrgentDispatchService, run_paint_urgent_drill
+from .paint_urgent_dispatch.facade import load_scenario_document
 from .recall_lot_blocker import BlockerGraphCycleError, RecallLotBlockerService
-from .storage_repo import RecallSqliteRepository
+from .storage_repo import RecallSqliteRepository, write_atomic_json
 from .urgency_rank_merger import UrgencyRankMerger
 from .vin_damage_parser import VinDamageParser, export_conflict_table
 from .warehouse_stock_sync import StaleStockRevisionError, WarehouseStockSyncService
@@ -63,6 +65,24 @@ class AutoBodyPartRecallEngine:
             enable_ips_debias=bool(options.engine_defaults.get("enable_ips_debias", True)),
         )
         self.audit_service = ClaimFulfillAuditService(self.repo)
+
+        # M8: paint-shop urgent multi-level substitution issuance with deadline/workstation adjudication.
+        paint_cfg = options.paint_dispatch or {}
+        self.paint_dispatch_service = PaintUrgentDispatchService(
+            max_hops=int(paint_cfg.get("max_replacement_hops", options.recall_policy.get("max_replacement_hops", 4))),
+            strict_fitment=bool(paint_cfg.get("strict_fitment", True)),
+            default_paint_hours=float(paint_cfg.get("default_paint_hours", 4.0)),
+            exclusive_workstation_promise=bool(paint_cfg.get("workstation_exclusive_promise", True)),
+        )
+        self.paint_scenario_doc: dict[str, Any] | None = None
+        scenario_name = str(paint_cfg.get("scenario_file", "paint_urgent_scenario.json"))
+        scenario_path = options.seed_dir / scenario_name
+        if scenario_path.is_file():
+            self.paint_scenario_doc = load_scenario_document(scenario_path)
+            self.paint_dispatch_service.publish_rules(
+                self.paint_scenario_doc.get("rules", []),
+                issued_utc=str(self.paint_scenario_doc.get("rules_published_utc", "")),
+            )
 
     @classmethod
     def from_paths(
@@ -223,6 +243,101 @@ class AutoBodyPartRecallEngine:
             "blocker_cache": compiled.summary_dict(),
             "cache_stats": self.blocker_service.cache_stats().to_dict(),
         }
+
+    # ------------------------------------------------------------- M8 paint urgent
+    def issue_paint_urgent_orders(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Issue paint-shop urgent orders with multi-level substitution + deadline/workstation adjudication.
+
+        A self-contained document (``orders`` plus any of ``parts``/``stock``/``rules``) runs in a
+        fresh service bound to the document's own rule table. A thin batch (orders only, optionally
+        ``now_utc``/``workstations``/``options``) runs against the engine's long-lived versioned rule
+        registry seeded from ``sample_data/paint_urgent_scenario.json``.
+        """
+        orders = payload.get("orders")
+        if not isinstance(orders, list) or not orders:
+            raise ValueError("Paint urgent issue requires a non-empty 'orders' array")
+
+        self_contained = any(key in payload for key in ("parts", "stock", "rules"))
+        if self_contained:
+            service = PaintUrgentDispatchService.from_document(payload)
+            return service.issue_document(payload)
+
+        scenario_doc = self.paint_scenario_doc or {}
+        if payload.get("rules"):
+            snapshot = self.paint_dispatch_service.publish_rules(
+                payload["rules"],
+                issued_utc=str(payload.get("rules_published_utc", "")),
+                expected_version=(
+                    int(payload["expected_rule_version"])
+                    if payload.get("expected_rule_version") is not None
+                    else None
+                ),
+            )
+        else:
+            snapshot = self.paint_dispatch_service.active_rule_snapshot()
+
+        merged_options = dict(scenario_doc.get("options") or {})
+        merged_options.update(payload.get("options") or {})
+        return self.paint_dispatch_service.issue_batch(
+            orders,
+            now_utc=str(payload.get("now_utc") or scenario_doc.get("now_utc") or ""),
+            rules_snapshot=snapshot,
+            parts=payload.get("parts") or scenario_doc.get("parts"),
+            stock=payload.get("stock") or scenario_doc.get("stock"),
+            blocked_lots=(
+                payload.get("blocked_lots")
+                or payload.get("recall_blacklist")
+                or scenario_doc.get("blocked_lots")
+            ),
+            workstations=payload.get("workstations") or scenario_doc.get("workstations"),
+            options=merged_options,
+        )
+
+    def publish_paint_rules(
+        self,
+        rules: Sequence[dict[str, Any]],
+        *,
+        issued_utc: str = "",
+        expected_version: int | None = None,
+    ) -> dict[str, Any]:
+        """Publish a new factory-substitution / bidirectional-swap rule snapshot (immediate invalidation)."""
+        snapshot = self.paint_dispatch_service.publish_rules(
+            rules,
+            issued_utc=issued_utc,
+            expected_version=expected_version,
+        )
+        return {
+            "status": "RULES_PUBLISHED",
+            "rule_version": snapshot.version,
+            "rule_digest": snapshot.digest,
+            "rule_snapshot": snapshot.to_dict(),
+            "registry_stats": self.paint_dispatch_service.registry.stats(),
+        }
+
+    def paint_rule_active_snapshot(self) -> dict[str, Any]:
+        """Return the active substitution rule snapshot plus registry version history."""
+        snapshot = self.paint_dispatch_service.active_rule_snapshot()
+        return {
+            "active": snapshot.to_dict(),
+            "registry_stats": self.paint_dispatch_service.registry.stats(),
+        }
+
+    def run_paint_urgent_drill(self) -> dict[str, Any]:
+        """Run the four-act M8 acceptance drill and atomically archive the receipt report."""
+        if self.paint_scenario_doc is None:
+            scenario_path = self.options.seed_dir / str(
+                self.options.paint_dispatch.get("scenario_file", "paint_urgent_scenario.json")
+            )
+            self.paint_scenario_doc = load_scenario_document(scenario_path)
+        report = run_paint_urgent_drill(self.paint_scenario_doc)
+
+        exports_dir = self.options.runtime_dir / "exports"
+        drill_path = write_atomic_json(exports_dir / "paint_urgent_drill.json", report)
+        headline = report["acts"]["act1_two_orders_deadline_workstation"]["full_batch_receipt"]
+        headline_path = write_atomic_json(exports_dir / "paint_urgent_headline_receipt.json", headline)
+        report["export_path"] = str(drill_path)
+        report["headline_receipt_export_path"] = str(headline_path)
+        return report
 
     def run_dirty_drill(self) -> dict[str, Any]:
         """Execute end-to-end drill exercising TRAP-14, TRAP-43, TRAP-21, TRAP-26, and TRAP-54."""

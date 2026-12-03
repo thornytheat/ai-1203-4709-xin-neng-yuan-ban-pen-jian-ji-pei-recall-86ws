@@ -1,0 +1,9 @@
+{
+  "service_module": "paint_urgent_dispatch",
+  "max_replacement_hops": 4,
+  "strict_fitment": true,
+  "default_paint_hours": 4.0,
+  "workstation_exclusive_promise": true,
+  "enumeration_leaf_cap": 200000,
+  "scenario_file": "paint_urgent_scenario.json"
+}

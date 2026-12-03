@@ -10,6 +10,8 @@ from typing import Any, Callable
 from urllib.parse import parse_qs, urlparse
 
 from .health_probe import build_diagnostics_payload, build_liveness_payload
+from .paint_urgent_dispatch import RuleGraphCycleError as PaintRuleGraphCycleError
+from .paint_urgent_dispatch import RuleVersionConflictError as PaintRuleVersionConflictError
 from .recall_engine import AutoBodyPartRecallEngine
 from .recall_lot_blocker import BlockerGraphCycleError
 from .warehouse_stock_sync import StaleStockRevisionError
@@ -25,6 +27,10 @@ ROUTE_CATALOG: tuple[dict[str, str], ...] = (
     {"method": "POST", "path": "/api/v1/stock/sync", "summary": "Commit regional stock delta with TRAP-26 lock"},
     {"method": "POST", "path": "/api/v1/recall-lots/publish", "summary": "Publish defective-lot recalls (TRAP-54)"},
     {"method": "POST", "path": "/api/v1/audit/export", "summary": "Atomically export audit archive JSON"},
+    {"method": "POST", "path": "/api/v1/paint/urgent-orders/issue", "summary": "M8 paint-shop urgent multi-level substitution issuance with deadline/workstation adjudication"},
+    {"method": "POST", "path": "/api/v1/substitution-rules/publish", "summary": "M8 publish versioned factory substitution / bidirectional swap rules"},
+    {"method": "GET", "path": "/api/v1/substitution-rules/active", "summary": "M8 return active pinned substitution rule snapshot"},
+    {"method": "POST", "path": "/api/v1/paint/drill", "summary": "M8 run four-act concurrency/fitment/timing acceptance drill"},
 )
 
 
@@ -132,6 +138,27 @@ class RecallRequestHandler(BaseHTTPRequestHandler):
         summary = self.server.engine.audit_service.export_audit_archive(target, limit=limit)
         return HTTPStatus.OK, summary.to_dict()
 
+    def _handle_get_paint_rules_active(self, _query: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+        return HTTPStatus.OK, self.server.engine.paint_rule_active_snapshot()
+
+    def _handle_post_paint_issue(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        return HTTPStatus.OK, self.server.engine.issue_paint_urgent_orders(body)
+
+    def _handle_post_paint_rules_publish(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        rules = body.get("rules", body.get("rule_table", []))
+        if not isinstance(rules, list):
+            raise ValueError("'rules' must be a JSON array")
+        expected = body.get("expected_version")
+        result = self.server.engine.publish_paint_rules(
+            rules,
+            issued_utc=str(body.get("issued_utc", "")),
+            expected_version=int(expected) if expected is not None else None,
+        )
+        return HTTPStatus.OK, result
+
+    def _handle_post_paint_drill(self, _body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        return HTTPStatus.OK, self.server.engine.run_paint_urgent_drill()
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         query = parse_qs(parsed.query)
@@ -141,6 +168,7 @@ class RecallRequestHandler(BaseHTTPRequestHandler):
             "/routes": self._handle_get_routes,
             "/api/v1/stock/links/audit": self._handle_get_links_audit,
             "/api/v1/audit/receipts": self._handle_get_receipts,
+            "/api/v1/substitution-rules/active": self._handle_get_paint_rules_active,
         }
         handler = get_routes.get(parsed.path)
         if handler is None:
@@ -160,6 +188,9 @@ class RecallRequestHandler(BaseHTTPRequestHandler):
             "/api/v1/stock/sync": self._handle_post_stock_sync,
             "/api/v1/recall-lots/publish": self._handle_post_publish_recall,
             "/api/v1/audit/export": self._handle_post_export_audit,
+            "/api/v1/paint/urgent-orders/issue": self._handle_post_paint_issue,
+            "/api/v1/substitution-rules/publish": self._handle_post_paint_rules_publish,
+            "/api/v1/paint/drill": self._handle_post_paint_drill,
         }
         handler = post_routes.get(parsed.path)
         if handler is None:
@@ -184,6 +215,25 @@ class RecallRequestHandler(BaseHTTPRequestHandler):
                 HTTPStatus.UNPROCESSABLE_ENTITY,
                 {
                     "error": "REPLACEMENT_GRAPH_CYCLE",
+                    "cycle_path": list(err.cycle_path),
+                    "detail": str(err),
+                },
+            )
+        except PaintRuleVersionConflictError as err:
+            self._send_json(
+                HTTPStatus.CONFLICT,
+                {
+                    "error": "RULE_VERSION_CONFLICT",
+                    "expected_version": err.expected_version,
+                    "actual_version": err.actual_version,
+                    "detail": str(err),
+                },
+            )
+        except PaintRuleGraphCycleError as err:
+            self._send_json(
+                HTTPStatus.UNPROCESSABLE_ENTITY,
+                {
+                    "error": "SUBSTITUTION_RULE_GRAPH_CYCLE",
                     "cycle_path": list(err.cycle_path),
                     "detail": str(err),
                 },

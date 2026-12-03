@@ -33,6 +33,7 @@ class EngineRuntimeOptions:
     urgency_weights: dict[str, Any]
     warehouse_regions: dict[str, Any]
     recall_policy: dict[str, Any]
+    paint_dispatch: dict[str, Any] = field(default_factory=dict)
     config_hash: str = field(default="", init=False)
 
     def __post_init__(self) -> None:
@@ -45,6 +46,7 @@ class EngineRuntimeOptions:
             "urgency_weights": self.urgency_weights,
             "warehouse_regions": self.warehouse_regions,
             "recall_policy": self.recall_policy,
+            "paint_dispatch": self.paint_dispatch,
         }
         canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
         self.config_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
@@ -111,4 +113,9 @@ def load_runtime_options(
         urgency_weights=_read_json_mapping(cfg_root / "urgency_weights.json"),
         warehouse_regions=_read_json_mapping(cfg_root / "warehouse_regions.json"),
         recall_policy=_read_json_mapping(cfg_root / "recall_policy.json"),
+        paint_dispatch=(
+            _read_json_mapping(cfg_root / "paint_dispatch.json")
+            if (cfg_root / "paint_dispatch.json").is_file()
+            else {}
+        ),
     )

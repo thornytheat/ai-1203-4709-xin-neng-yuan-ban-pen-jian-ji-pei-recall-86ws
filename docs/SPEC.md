@@ -16,6 +16,7 @@
 5. `M5` (`recall_lot_blocker`)：维护缺陷批次黑名单与替代件指向图，发布前校验 DAG 无环，并以 `code_version + config_hash + blacklist_version + blacklist_digest + stock_snapshot_version + strict_lot_blocking` 构造缓存失效键。
 6. `M6` (`urgency_rank_merger`)：将词法 BM25、车架适配、历史共现三路异构分数统一转换为 RRF 与分位数校准分，按历史展示槽位施加 IPS 逆倾向加权纠偏，结合急配等级与区域仓时效输出最终排序。
 7. `M7` (`claim_fulfill_audit`)：将每次调度结果连同库存快照版本、黑名单摘要、拦截明细与冲突记录写入 SQLite WAL，并支持原子临时文件替换导出 JSON 归档。
+8. `M8` (`paint_urgent_dispatch`)：面向钣喷急配出单的断供件多级替代兑现引擎。维护厂端替代（有向）与双向互换（对称展开）规则的版本化不可变快照与 CAS 发布；在单一快照内枚举多级简单路径并对**每个节点**做平台/年款适配闸门与末端批次（库存/停发/召回）核验；按"在途到仓 + 底漆补漆工时"对"原漆件跨仓调拨"做诚实 ETA；对同刻提交的多张单以交车时限 EDF 字典序做资源感知最优分配，补漆工位整批独占许诺、批次库存按容量承诺，并在回执中给出选中路线、资源台账与逐条中文依据。详见 `docs/PAINT_URGENT_DISPATCH.md`。
 
 ## 3. 核心工程陷阱登记表（8 条）
 
@@ -29,3 +30,8 @@
 | `TRAP-26` | 陈旧提交覆盖最新库存 | M4 `warehouse_stock_sync` | `commit_stock_delta` 校验快照及行级 `expected_version`，旧版本抛出 `StaleStockRevisionError`（HTTP `409`）拒绝写入 |
 | `TRAP-54` | 替代链环依赖与陈旧缓存复用 | M5 `recall_lot_blocker` | `verify_replacement_dag` 拦截循环替代（HTTP `422`）；任一上游配置/库存/黑名单版本变动自动失效重建缓存 |
 | `TRAP-50` | 异构分数直接相加与曝光位置偏置 | M6 `urgency_rank_merger` | 采用 RRF + 分位数秩融合保证任意正倍率缩放不变，并以 IPS 逆倾向权重提升尾部高质替代件召回排序 |
+| `TRAP-61` | 规则并发更新后旧替代关系仍被复用，或一张单拼接 v1 边与 v2 边 | M8 `paint_urgent_dispatch/rules.py` `facade.py` | 规则整表发布为带版本+SHA-256 摘要的不可变快照并原子替换 active；批次开始绑定唯一快照，每条路径边携带 `rule_version`，回执记录 `rule_pin`；可选 `expected_version` CAS 冲突返回 409；陈旧快照发布后仍可独立复算且边版本全一致 |
+| `TRAP-62` | 替代路径中段件跨平台/年款不适配，但末端仓库有货，朴素实现按末端库存放行 | M8 `paint_urgent_dispatch/resolver.py` | 路径逐节点执行平台与年款闸门（严格模式缺适配数据失败关闭），任一节点不过即整条路径进 `rejected_paths` 并记录 `blocking_node` 与末端库存证据；演练中 qty=10/2 的陷阱末端仍被拒 |
+| `TRAP-63` | 底漆件先到仓就被判定更快，忽略补漆工时；原漆调拨在途更长却无需补漆 | M8 `paint_urgent_dispatch/resolver.py` | 统一时间轴 `到仓=提交+lead_time`、`完工=max(到仓,工位可用)+paint_hours`（原漆免补漆）再加安装工时，按 `ready_utc` 与时限余量比较；时效反转场景（底漆 1h 到+10h 补漆 vs 原漆 6h 调拨）正确改选调拨 |
+| `TRAP-64` | 两张同刻单都走补漆路线，唯一工位被重复许诺；同一批次库存被超卖 | M8 `paint_urgent_dispatch/allocator.py` | 资源声明（WORKSTATION 独占 / STOCK_LOT 容量）纳入分配约束；EDF 字典序目标（出单数→最早时限单最早完工→跳数/ID）求最优；工位承诺与库存分配写入台账，落选候选带 `WORKSTATION_EXCLUSIVE_PROMISE`/`STOCK_LOT_QTY_CAPACITY` 竞争归因 |
+| `TRAP-65` | 回执推荐超时、被召回或资源无法承诺的"看起来有货"路线 | M8 `paint_urgent_dispatch/facade.py` | 仅全部硬闸门通过且通过全局资源裁定的候选进入 `selected_route`；不可兑现单返回 `UNFULFILLABLE`/`PARTIAL` 与完整拒绝码和中文依据，结论明确"可兑现"才可出单 |
